@@ -25,9 +25,20 @@ def clean_employee_data(df: pd.DataFrame) -> pd.DataFrame:
 
     cleaned = df.copy()
     cleaned["department"] = cleaned["department"].fillna("Unknown").str.strip()
-    cleaned["overtime"] = cleaned["overtime"].fillna("No").str.strip()
-    cleaned["travel_frequency"] = cleaned["travel_frequency"].fillna("Rarely").str.strip()
-    cleaned["attrition"] = cleaned["attrition"].astype(str).str.strip().str.title()
+    # Title-case so "yes", "YES" and "Yes" land in the same group.
+    # (Department is not title-cased, because that would turn "IT" into "It" and "HR" into "Hr".)
+    cleaned["overtime"] = cleaned["overtime"].fillna("No").str.strip().str.title()
+    cleaned["travel_frequency"] = cleaned["travel_frequency"].fillna("Rarely").str.strip().str.title()
+
+    # Attrition must be a clear Yes or No. Blank or unrecognised values would
+    # otherwise be counted as "stayed" and quietly lower the attrition rate.
+    attrition_map = {"yes": "Yes", "y": "Yes", "no": "No", "n": "No"}
+    cleaned["attrition"] = cleaned["attrition"].astype("string").str.strip().str.lower().map(attrition_map)
+    bad_rows = cleaned[cleaned["attrition"].isna()]
+    if not bad_rows.empty:
+        raise ValueError(
+            f"Attrition must be Yes or No. Check employee_id(s): {bad_rows['employee_id'].tolist()}"
+        )
     cleaned["job_satisfaction"] = cleaned["job_satisfaction"].fillna(3)
     cleaned["monthly_income"] = cleaned["monthly_income"].fillna(cleaned["monthly_income"].median())
     return cleaned
