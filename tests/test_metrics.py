@@ -94,20 +94,6 @@ def test_attrition_by_department_sorted_highest_rate_first(small_team):
     assert rates == sorted(rates, reverse=True)
 
 
-def test_group_counts_include_rows_with_blank_employee_id():
-    # A missing ID is still a person: Sales has 2 people, both left.
-    df = pd.DataFrame(
-        {
-            "employee_id": [1, None, 3],
-            "department": ["Sales", "Sales", "HR"],
-            "attrition": ["Yes", "Yes", "No"],
-        }
-    )
-    result = attrition_by_department(df).set_index("department")
-    assert result.loc["Sales", "employees"] == 2
-    assert result.loc["Sales", "attrition_rate"] == 100.0
-
-
 # ---------------------------------------------------------------------------
 # attrition_by_overtime
 # ---------------------------------------------------------------------------
@@ -210,3 +196,50 @@ def test_group_tables_add_up_to_company_totals(small_team, metric):
 def test_group_rates_are_between_0_and_100(small_team, metric):
     rates = metric(small_team)["attrition_rate"]
     assert rates.between(0, 100).all()
+
+
+# Each group metric and the column it groups by.
+GROUP_METRICS = [
+    (attrition_by_department, "department"),
+    (attrition_by_overtime, "overtime"),
+    (satisfaction_summary, "job_satisfaction"),
+]
+
+
+@pytest.mark.parametrize("metric, group_column", GROUP_METRICS)
+def test_group_counts_include_rows_with_blank_employee_id(metric, group_column):
+    # A missing ID is still a person: group "A" has 2 people, both left.
+    df = pd.DataFrame(
+        {
+            "employee_id": [1, None, 3],
+            group_column: ["A", "A", "B"],
+            "attrition": ["Yes", "Yes", "No"],
+        }
+    )
+    result = metric(df).set_index(group_column)
+    assert result.loc["A", "employees"] == 2
+    assert result.loc["A", "attrition_rate"] == 100.0
+
+
+@pytest.mark.parametrize("metric, group_column", GROUP_METRICS)
+def test_group_rates_round_to_two_decimals(metric, group_column):
+    # 1 leaver out of 3 = 33.333...% -> 33.33
+    df = pd.DataFrame(
+        {
+            "employee_id": [1, 2, 3],
+            group_column: ["A", "A", "A"],
+            "attrition": ["Yes", "No", "No"],
+        }
+    )
+    assert metric(df)["attrition_rate"].tolist() == [33.33]
+
+
+@pytest.mark.parametrize(
+    "metric",
+    [attrition_rate, attrition_by_department, attrition_by_overtime,
+     average_income_by_attrition, satisfaction_summary],
+)
+def test_metrics_do_not_change_the_input_table(small_team, metric):
+    before = small_team.copy()
+    metric(small_team)
+    pd.testing.assert_frame_equal(small_team, before)

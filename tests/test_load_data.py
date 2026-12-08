@@ -86,7 +86,8 @@ def test_blank_values_are_filled_with_documented_defaults():
     df = pd.DataFrame(
         [
             make_employee(monthly_income=4000),
-            make_employee(employee_id=2, monthly_income=6000),
+            make_employee(employee_id=2, monthly_income=5000),
+            make_employee(employee_id=4, monthly_income=9000),
             make_employee(
                 employee_id=3,
                 department=None,
@@ -97,9 +98,10 @@ def test_blank_values_are_filled_with_documented_defaults():
             ),
         ]
     )
-    row = clean_employee_data(df).iloc[2]
+    row = clean_employee_data(df).iloc[3]
     assert row["department"] == "Unknown"
     assert row["overtime"] == "No"
     assert row["travel_frequency"] == "Rarely"
     assert row["job_satisfaction"] == 3
-    assert row["monthly_income"] == 5000  # median of 4000 and 6000
+    # Median of 4000, 5000, 9000 is 5000 (the mean would be 6000).
+    assert row["monthly_income"] == 5000
